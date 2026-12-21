@@ -24,6 +24,8 @@
 
 본인의 무료 Firebase 프로젝트를 연결하면 됩니다. Firestore 데이터베이스를 만들고, 프로젝트 설정 → 서비스 계정 → **새 비공개 키 생성**으로 받은 `.json` 파일을 앱에서 고르세요. **이 파일이 있으면 누구나 내용을 볼 수 있으니 다른 사람에게 보내거나 올리지 마세요.**
 
+Firestore 데이터베이스는 [firebase 콘솔](https://console.firebase.google.com/)로 들어가 프로젝트를 만든 뒤 데이터베이스 및 스토리지 → Firestore → 데이터베이스 생성을 하면 만들 수 있습니다.
+
 ## 개인정보
 
 - 적은 내용은 내 컴퓨터(`%APPDATA%`)에만 저장됩니다. 만든 사람에게는 아무것도 전송되지 않습니다.
@@ -42,9 +44,11 @@ python packaging/build.py
 
 ## 만든 사람
 
-[@mysunshinedying](https://github.com/mysunshinedying)이 AI인 Claude를 사용하여 바이브코딩으로 만들었습니다.
+[@mysunshinedying](https://github.com/mysunshinedying)
 
-버그는 [Issues](https://github.com/mysunshinedying/egg-todo/issues)나 앱에 적힌 메일로 알려주시면 수정합니다.
+개발은 Claude를 통해 바이브코딩으로 만들었습니다. 유지보수는 정기적으로 이루어질 예정입니다.
+
+버그는 Issues나 앱의 프로그램 정보에 있는 메일로 알려주세요.
 
 ## 라이선스
 
