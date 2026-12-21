@@ -5,7 +5,7 @@ from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QCursor, QFontMetrics, QGuiApplication, QIcon, QImageReader, QKeySequence, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLineEdit, QMenu, QScrollArea, QVBoxLayout, QWidget
 
-from . import theme, win as winapi
+from . import ownicon, theme, win as winapi
 from .common import HERE, IMAGES, SCALE, TEXT, IconButton, draw_icon, font, plain, px, set_family, style
 from .listview import Archive, TodoList, day_text
 from .slides import Slides
@@ -477,7 +477,7 @@ class Window(QWidget):
 
     def icon(self):
         work = self.office and self.store.get("office_icon", True)
-        return QIcon(str(HERE / "data" / ("office.ico" if work else "icon.ico")))
+        return QIcon(str(HERE / "data" / "office.ico")) if work else ownicon.get(self.store.folder, HERE / "data" / "icon.ico")
 
     def lay_out(self):
         m = self.mini

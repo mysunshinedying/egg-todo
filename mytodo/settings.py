@@ -2,10 +2,10 @@
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon, QKeySequence, QPainter, QPen
 from PySide6.QtWidgets import (QAbstractButton, QColorDialog, QComboBox, QDialog, QFileDialog, QFrame, QGridLayout,
-                               QHBoxLayout, QKeySequenceEdit, QLabel, QMenu, QPushButton, QScrollArea, QSizePolicy, QSlider,
+                               QHBoxLayout, QKeySequenceEdit, QLabel, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSlider,
                                QVBoxLayout, QWidget)
 
-from . import about, fontlist, theme, win as winapi
+from . import about, fontlist, ownicon, theme, win as winapi
 from .common import IMAGES, SUIT, Switch, font, hand, plain, style
 
 
@@ -277,6 +277,13 @@ class Settings(QDialog):
         # 창
         box = self.section("창")
         switch(box, "pinned", "항상 위에", lambda: w.pinned, lambda on: on != w.pinned and w.set_pinned(on))
+        row = QHBoxLayout()
+        row.setSpacing(6)
+        row.addWidget(QLabel("앱 아이콘"), 1)
+        row.addWidget(push("내 그림으로", self.pick_icon))
+        if ownicon.path(s.folder).exists():
+            row.addWidget(push("기본으로", lambda: self.change_icon(None)))
+        box.addLayout(row)
         if "autostart" in w.actions_:
             switch(box, "autostart", "부팅 때 실행", lambda: s.get("autostart", False), w.actions_["autostart"])
 
@@ -360,6 +367,24 @@ class Settings(QDialog):
         self.win.header.slides.items.clear()
         self.win.header.slides.save()
         self.build()
+
+    # ── 아이콘 ──
+    def pick_icon(self):
+        path, _ = QFileDialog.getOpenFileName(self, "앱 아이콘으로 쓸 그림", "", ownicon.FILES)
+        if path:
+            self.change_icon(path)
+
+    def change_icon(self, source):
+        folder = self.store.folder
+        if source is None:
+            ownicon.reset(folder)
+        elif not ownicon.choose(folder, source):
+            return QMessageBox.information(self, "아이콘", "읽을 수 없는 그림입니다.")
+        self.win.setWindowIcon(self.win.icon())
+        if "icon" in self.win.actions_:
+            self.win.actions_["icon"]()
+        ownicon.dress_shortcuts(folder, "에그투두")
+        self.later()
 
     # ── 스티커 ──
     def later(self):
