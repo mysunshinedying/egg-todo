@@ -41,7 +41,9 @@ python packaging/build.py
 
 ## 만든 사람
 
-[@mysunshinedying](https://github.com/mysunshinedying)이 AI인 Claude를 써서 바이브코딩으로 만들었고, 유지보수도 정기적으로 합니다. 버그는 [Issues](https://github.com/mysunshinedying/egg-todo/issues)나 앱의 프로그램 정보에 있는 메일로 알려주세요.
+[@mysunshinedying](https://github.com/mysunshinedying)이 AI인 Claude를 사용하여 바이브코딩으로 만들었습니다.
+
+버그는 [Issues](https://github.com/mysunshinedying/egg-todo/issues)나 앱에 적힌 메일로 알려주시면 수정합니다.
 
 ## 라이선스
 
