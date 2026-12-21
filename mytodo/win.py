@@ -1,0 +1,91 @@
+"""윈도우 전용: 항상 위에, 어디서든 쓰는 단축키, 가장자리로 크기 조절, 커서, 부팅 때 실행, 이미 켜진 창 부르기."""
+import sys
+
+WINDOWS = sys.platform == "win32"
+RUN_KEY, RUN_NAME, APP = r"Software\Microsoft\Windows\CurrentVersion\Run", "MyTodo", "MyTodoApp.Todo"
+WM_SETCURSOR, WM_NCHITTEST, WM_HOTKEY = 0x20, 0x84, 0x312
+EDGES = {"l": 10, "r": 11, "t": 12, "tl": 13, "tr": 14, "b": 15, "bl": 16, "br": 17}
+CURSORS = {"PointingHandCursor": 32649, "ArrowCursor": 32512, "IBeamCursor": 32513}
+
+if WINDOWS:
+    import ctypes
+    import winreg
+    from ctypes import wintypes as w
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+
+    def _api(name, result, *args):
+        f = getattr(user32, name)
+        f.argtypes, f.restype = args, result
+        return f
+
+    SetWindowPos = _api("SetWindowPos", w.BOOL, w.HWND, w.HWND, *[ctypes.c_int] * 4, w.UINT)
+    RegisterHotKey = _api("RegisterHotKey", w.BOOL, w.HWND, ctypes.c_int, w.UINT, w.UINT)
+    UnregisterHotKey = _api("UnregisterHotKey", w.BOOL, w.HWND, ctypes.c_int)
+    RegisterWindowMessage = _api("RegisterWindowMessageW", w.UINT, w.LPCWSTR)
+    PostMessage = _api("PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
+    AllowSetForegroundWindow = _api("AllowSetForegroundWindow", w.BOOL, w.DWORD)
+    SetForegroundWindow = _api("SetForegroundWindow", w.BOOL, w.HWND)
+    SetCursor = _api("SetCursor", w.HANDLE, w.HANDLE)
+    LoadCursor = _api("LoadCursorW", w.HANDLE, w.HINSTANCE, ctypes.c_void_p)
+    WAKE = RegisterWindowMessage("MyTodoWakeUp")
+
+
+def message(pointer):
+    m = w.MSG.from_address(int(pointer))
+    return m.message, m.wParam, m.lParam
+
+
+def name_app():
+    """작업 표시줄에서 파이썬이 아니라 이 앱의 아이콘으로 묶이게 한다."""
+    if WINDOWS:
+        ctypes.WinDLL("shell32").SetCurrentProcessExplicitAppUserModelID(APP)
+
+
+def set_top(widget, on):
+    if WINDOWS:  # 창을 다시 만들지 않아서 깜빡이지 않는다
+        SetWindowPos(int(widget.winId()), w.HWND(-1 if on else -2), 0, 0, 0, 0, 0x1 | 0x2 | 0x10)
+
+
+def set_hotkey(widget, keys):
+    """keys = 'Ctrl+Shift+H' 같은 글자. 다른 프로그램이 이미 쓰고 있으면 False."""
+    if not WINDOWS:
+        return True
+    UnregisterHotKey(int(widget.winId()), 1)
+    if not keys:
+        return True
+    *mods, key = keys.split("+")
+    code = 0x6F + int(key[1:]) if len(key) > 1 and key[0] == "F" and key[1:].isdigit() else ord(key) if len(key) == 1 else 0
+    flags = sum({"Alt": 1, "Ctrl": 2, "Shift": 4, "Meta": 8}.get(m, 0) for m in mods)
+    return bool(code and RegisterHotKey(int(widget.winId()), 1, flags | 0x4000, code))
+
+
+def show_cursor(name):
+    if WINDOWS and name in CURSORS:
+        SetCursor(LoadCursor(None, CURSORS[name]))
+        return True
+    return False
+
+
+def wake_other():
+    if WINDOWS:
+        AllowSetForegroundWindow(0xFFFFFFFF)
+        PostMessage(w.HWND(0xFFFF), WAKE, 0, 0)
+
+
+def to_front(widget):
+    if WINDOWS:
+        SetForegroundWindow(int(widget.winId()))
+
+
+def set_autostart(on, command):
+    if not WINDOWS:
+        return
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
+        if on:
+            winreg.SetValueEx(key, RUN_NAME, 0, winreg.REG_SZ, command)
+        else:
+            try:
+                winreg.DeleteValue(key, RUN_NAME)
+            except FileNotFoundError:
+                pass

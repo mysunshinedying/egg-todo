@@ -1,0 +1,11 @@
+{
+  "name": "에그투두",
+  "old_name": "할일",
+  "id": "MyTodo",
+  "exe": "EggTodo",
+  "package": "mytodo",
+  "run": "MyTodo",
+  "what": "할일",
+  "maker": "@mysunshinedying",
+  "version": "1.0.0"
+}
