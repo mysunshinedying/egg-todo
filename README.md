@@ -1,6 +1,7 @@
 # 에그투두
+<img width="346" height="352" alt="image" src="https://github.com/user-attachments/assets/9cc92536-b94d-49ad-87bb-8c1e0543ed0d" /〉
 
-작고 가벼운 윈도우용 할일 목록입니다.
+작고 가벼운 윈도우용 할일 목록 앱입니다.
 
 ## 설치
 
