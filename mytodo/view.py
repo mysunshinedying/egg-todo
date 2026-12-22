@@ -51,7 +51,7 @@ class TitleBar(Bar):
         self.pin = IconButton(win, "pin", "항상 위에", lambda: win.set_pinned(not win.pinned))
         self.office = IconButton(win, "hide", "일코 모드", win.toggle_office)
         self.buttons = [self.pin, self.office, IconButton(win, "mini", "미니모드", lambda: win.set_mini(True)),
-                        IconButton(win, "gear", "설정", win.open_settings), IconButton(win, "minus", "최소화", win.showMinimized), IconButton(win, "x", "닫기 (트레이에 남아 있습니다)", win.hide)]
+                        IconButton(win, "gear", "설정", win.open_settings), IconButton(win, "minus", "최소화", win.minimize), IconButton(win, "x", "닫기 (트레이에 남아 있습니다)", win.hide)]
         for b in self.buttons:
             self.row.addWidget(b)
 
@@ -603,6 +603,8 @@ class Window(QWidget):
         self.reload()
         self.ready = True
         winapi.set_top(self, self.pinned or on)
+        if not self.store.get("hide_taskbar", False):
+            self.update_taskbar()
         if self.settings and self.settings.isVisible():
             self.settings.later()
 
@@ -647,7 +649,21 @@ class Window(QWidget):
         self.ready = True
 
     # ── 보이기 ──
+    def on_taskbar(self):
+        """미니모드이거나 '작업 표시줄에 안 보이기'를 켰으면 작업 표시줄에 안 나온다."""
+        return not (self.mini or self.store.get("hide_taskbar", False))
+
+    def update_taskbar(self):
+        if self.isVisible() and not self.isMinimized():
+            self.hide()  # 보이는 창은 다시 띄워야 작업 표시줄에 반영된다
+            self.show()
+
+    def minimize(self):
+        """작업 표시줄에 안 나오는 창은 내려놓을 곳이 없어서 트레이로 숨긴다."""
+        self.showMinimized() if self.on_taskbar() else self.hide()
+
     def showEvent(self, _):
+        winapi.set_taskbar(self, self.on_taskbar())
         winapi.allow_minimize(self)
         winapi.set_top(self, self.pinned or self.mini)
         self.header.slides.preload()

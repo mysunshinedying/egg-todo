@@ -105,7 +105,7 @@ def main():
     menu = QMenu()
     menu.addAction("열기", win.come)
     menu.addAction("미니모드 / 원래 크기", lambda: (win.set_mini(not win.mini), win.come()))
-    menu.addAction("최소화", win.showMinimized)
+    menu.addAction("최소화", win.minimize)
     menu.addAction("일코 모드", win.toggle_office)
     menu.addAction("설정", win.open_settings)
     menu.addSeparator()

@@ -63,6 +63,17 @@ def allow_minimize(widget):
             user32.SetWindowLongW(w.HWND(int(widget.winId())), -16, style | 0x20000)
 
 
+def set_taskbar(widget, show):
+    """작업 표시줄(과 Alt+Tab)에 보일지. 창이 화면에 뜨기 전에 불러야 바로 반영된다."""
+    if WINDOWS:
+        hwnd = w.HWND(int(widget.winId()))
+        user32.GetWindowLongW.restype = ctypes.c_long
+        ex = user32.GetWindowLongW(hwnd, -20)
+        new = (ex & ~0x80 | 0x40000) if show else (ex | 0x80) & ~0x40000  # TOOLWINDOW / APPWINDOW
+        if new != ex:
+            user32.SetWindowLongW(hwnd, -20, new)
+
+
 def name_app():
     """작업 표시줄에서 파이썬이 아니라 이 앱의 아이콘으로 묶이게 한다."""
     if WINDOWS:

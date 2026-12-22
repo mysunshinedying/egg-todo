@@ -296,6 +296,8 @@ class Settings(QDialog):
         # 창
         box = self.section("창")
         switch(box, "pinned", "항상 위에", lambda: w.pinned, lambda on: on != w.pinned and w.set_pinned(on))
+        switch(box, "hide_taskbar", "작업 표시줄에 안 보이기", *keep("hide_taskbar", False, w.update_taskbar),
+               "트레이 아이콘이나 단축키로 엽니다. 미니모드일 때는 늘 안 보입니다")
         row = QHBoxLayout()
         row.setSpacing(6)
         row.addWidget(QLabel("앱 아이콘"), 1)
