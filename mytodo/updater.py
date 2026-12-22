@@ -64,7 +64,7 @@ class Updater(QObject):
         self.ready.connect(self.arrived)
         self.timer = QTimer(self, interval=6 * 3600 * 1000, timeout=self.check)
         if self.on:
-            tray.messageClicked.connect(lambda: self.new and self.ask())
+            tray.messageClicked.connect(lambda: self.new and getattr(tray, "last", "update") == "update" and self.ask())
             self.timer.start()
             QTimer.singleShot(20000, self.check)
 
@@ -105,6 +105,7 @@ class Updater(QObject):
             else:
                 self.say(error or f"지금 쓰는 {self.version}이 최신 버전입니다.")
         elif new and self.store.get("update_skip") != new["version"]:
+            self.tray.last = "update"
             self.tray.showMessage(self.name, f"새 버전 {new['version']}이 나왔습니다. 누르면 업데이트합니다.", self.tray.icon(), 10000)
 
     def message(self, text):

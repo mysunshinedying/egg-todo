@@ -1,4 +1,6 @@
+import datetime as dt
 import os
+import subprocess
 import sys
 import traceback
 from pathlib import Path
@@ -83,6 +85,10 @@ def main():
         dialog.setParent(parent, dialog.windowFlags())
         dialog.exec()
 
+    def restart():
+        leave()
+        subprocess.Popen(command(), close_fds=True)
+
     def leave():
         win.list.drop_panel()
         win.save_place()
@@ -114,13 +120,37 @@ def main():
     icon()
     tray.activated.connect(lambda why: win.toggle_shown() if why in (QSystemTrayIcon.Trigger,) else None)
     tray.show()
-    win.actions_ = {"link": link, "open_link": open_link, "autostart": autostart, "icon": icon, "quit": leave}
+    win.actions_ = {"link": link, "open_link": open_link, "autostart": autostart, "icon": icon, "quit": leave, "restart": restart}
     from .updater import Updater
     update = Updater("에그투두", store, tray, win.plain_css, leave)
     win.actions_["update"] = update
     win.show()
     win.input.edit.setFocus()  # 켜자마자 바로 쓸 수 있게
     winapi.set_hotkey(win, store.get("hotkey", ""))
+    def due_alert():
+        """마감 전날과 당일에 한 번씩 알린다. 같은 할일을 같은 날 두 번 알리지 않는다."""
+        if not store.get("due_alert", True):
+            return
+        today = dt.date.today()
+        told, now = store.get("due_told", {}), {}
+        lines = []
+        for r in sorted(store.due_soon(today), key=lambda r: (r["due"], r["created"])):
+            kind = "오늘" if r["due"] == today.isoformat() else "내일"
+            mark = f"{today}:{kind}"
+            now[r["id"]] = mark
+            if told.get(r["id"]) != mark:
+                lines.append(f"{kind} 마감: {'(할일)' if win.hide_titles else r['title']}")
+        store.set("due_told", now)
+        if lines:
+            tray.last = "due"
+            more = f"\n외 {len(lines) - 4}개" if len(lines) > 4 else ""
+            tray.showMessage("에그투두 마감 알림", "\n".join(lines[:4]) + more, tray.icon(), 15000)
+
+    tray.messageClicked.connect(lambda: getattr(tray, "last", "") == "due" and win.come())
+    alert = QTimer(app, interval=10 * 60 * 1000, timeout=due_alert)
+    alert.start()
+    QTimer.singleShot(5000, due_alert)
+    win.actions_["due_alert"] = due_alert
     fontlist.start()
     QTimer.singleShot(1200, link)
     return app.exec()

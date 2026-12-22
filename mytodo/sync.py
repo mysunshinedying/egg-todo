@@ -80,7 +80,8 @@ def read_key(path):
 
 # ── Firestore 값 ──
 KINDS = {"parent": "s", "title": "s", "memo": "s", "due": "s", "done": "b", "done_at": "d", "archived": "b",
-         "created": "d", "updated": "d", "deleted": "b"}
+         "created": "d", "updated": "d", "deleted": "b",
+         "pin": "b", "rank": "d"}
 
 
 def _pack(row):

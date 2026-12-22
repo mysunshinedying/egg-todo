@@ -10,7 +10,7 @@ from .common import draw_icon, font, px
 
 LINK = re.compile(r"https?://[^\s<>\"']+")
 WRAP = Qt.AlignLeft | Qt.AlignTop | Qt.TextWrapAnywhere | Qt.TextWordWrap
-TIPS = {"sub": "하위 할일 추가", "memo": "메모", "date": "마감일", "del": "지우기", "fold": "접기 / 펼치기", "check": "완료", "title": "더블클릭하면 고칩니다"}
+TIPS = {"sub": "하위 할일 추가", "memo": "메모", "date": "마감일", "del": "지우기", "fold": "접기 / 펼치기", "check": "완료", "title": "더블클릭하면 고칩니다. 끌면 순서를 바꿉니다", "pinned": "고정됨 (누르면 풀기)"}
 
 
 def day_text(due):
@@ -221,7 +221,7 @@ PANELS = {"memo": Memo, "sub": SubInput, "date": DatePick}
 
 
 class Row:
-    __slots__ = ("todo", "kids", "y", "h", "hits", "text", "due", "urgent", "count", "child")
+    __slots__ = ("todo", "kids", "y", "h", "hits", "text", "due", "urgent", "count", "child", "end")
 
 
 class TodoList(QWidget):
@@ -230,6 +230,7 @@ class TodoList(QWidget):
         self.win, self.store, self.scroll = win, win.store, scroll
         self.rows, self.done_y, self.done_n, self.hover, self.hot = [], None, 0, None, None
         self.open, self.panel, self.editor, self.pressed = None, None, None, None
+        self.drag = None  # 끌고 있는 할일: {"row", "start", "on", "at"(놓일 자리 y), "to"(놓일 순서)}
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.ClickFocus)
 
@@ -271,6 +272,9 @@ class TodoList(QWidget):
                 n = small.horizontalAdvance(text) + 2
                 r.hits[name] = QRect(right - n, y, n, line)
                 right -= n + px(9)
+        if todo["pin"] and not r.child:
+            r.hits["pinned"] = QRect(right - px(14), y, px(14), line)
+            right -= px(23)
         if todo["memo"]:
             r.hits["note"] = QRect(right - px(14), y, px(14), line)
             right -= px(23)
@@ -284,6 +288,7 @@ class TodoList(QWidget):
             r.hits[name] = QRect(bx, y + (line - px(26)) // 2, px(26), px(26))
         r.hits["title"] = r.text
         y += r.h
+        r.end = y
         self.rows.append(r)
         if self.panel and self.open[0] == todo["id"]:
             h = self.panel.height_wanted()
@@ -308,6 +313,15 @@ class TodoList(QWidget):
         for r in self.rows:
             if r.y + r.h >= e.rect().top() and r.y <= e.rect().bottom():
                 self.paint_row(p, r, t)
+        d = self.drag
+        if d and d["on"]:
+            p.setOpacity(.35)
+            p.fillRect(QRect(0, d["row"].y, self.width(), d["row"].h), QColor(t["accent"]))
+            p.setOpacity(1)
+            if d["at"] is not None:
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(t["accent"]))
+                p.drawRoundedRect(QRectF(px(10), d["at"] - px(1.5), self.width() - px(20), px(3)), px(1.5), px(1.5))
 
     def paint_row(self, p, r, t):
         todo, on = r.todo, r is self.hover or (self.open and self.open[0] == r.todo["id"])
@@ -344,6 +358,8 @@ class TodoList(QWidget):
             p.drawText(r.hits["count"], Qt.AlignVCenter | Qt.AlignRight, r.count)
         if "note" in r.hits:
             draw_icon(p, "note", r.hits["note"], icon, px(13))
+        if "pinned" in r.hits:
+            draw_icon(p, "pin", r.hits["pinned"], t["accent"] if not on else icon, px(13), 1.8)
         if on:
             names = [n for n in ("sub", "memo", "date", "del") if n in r.hits]
             first, last = r.hits[names[0]], r.hits[names[-1]]
@@ -358,7 +374,7 @@ class TodoList(QWidget):
     def at(self, pos):
         for r in self.rows:
             if r.y <= pos.y() < r.y + r.h:
-                order = ("sub", "memo", "date", "del", "check", "fold", "due", "note", "title")
+                order = ("sub", "memo", "date", "del", "check", "fold", "due", "note", "pinned", "title")
                 for n in order:
                     if n in r.hits and r.hits[n].adjusted(*((-px(6),) * 2 + (px(5),) * 2 if n == "check" else (0,) * 4)).contains(pos):
                         return r, n
@@ -366,7 +382,49 @@ class TodoList(QWidget):
         return None, None
 
     def mouseMoveEvent(self, e):
+        if self.drag and e.buttons() & Qt.LeftButton:
+            return self.drag_to(e.position().toPoint())
         self.look(e.position().toPoint())
+
+    # ── 끌어서 순서 바꾸기 ──
+    def group_of(self, row):
+        """같이 순서를 바꿀 수 있는 위쪽 할일 줄들."""
+        same = self.store.same_group
+        return [r for r in self.rows if not r.child and same(r.todo, row.todo)]
+
+    def drag_to(self, pos):
+        d = self.drag
+        if not d["on"]:
+            if (pos - d["start"]).manhattanLength() < px(8):
+                return
+            d["on"] = True
+            self.close_panel()
+            self.setCursor(Qt.ClosedHandCursor)
+        group = self.group_of(d["row"])
+        n = sum(1 for r in group if pos.y() > (r.y + r.end) / 2)  # 놓일 순서: 그 위에 있는 줄 수
+        d["to"] = n
+        d["at"] = group[n - 1].end if n else group[0].y
+        if n and n < len(group) and group[n].y > group[n - 1].end:  # 하위 할일이 펼쳐져 있으면 그 아래
+            d["at"] = group[n].y
+        self.scroll.ensureVisible(pos.x(), pos.y(), 0, px(30))
+        self.update()
+
+    def drop(self):
+        d, self.drag = self.drag, None
+        self.setCursor(Qt.ArrowCursor)
+        if not d or not d["on"] or d["to"] is None:
+            return self.update()
+        group = [r.todo["id"] for r in self.group_of(d["row"])]
+        me = d["row"].todo["id"]
+        at = d["to"] - (group.index(me) < d["to"])
+        group.remove(me)
+        group.insert(at, me)
+        self.store.reorder(group)
+        self.win.reload()
+
+    def mouseReleaseEvent(self, e):
+        if self.drag:
+            self.drop()
 
     def look(self, pos):
         r, n = self.at(pos)
@@ -402,6 +460,8 @@ class TodoList(QWidget):
                 self.close_panel()
             return
         self.pressed = r.todo["id"]
+        if n in (None, "title") and not r.child and len(self.group_of(r)) > 1:
+            self.drag = {"row": r, "start": e.position().toPoint(), "on": False, "at": None, "to": None}
         if n != "title":  # 제목은 더블클릭해야 고친다
             self.act(r.todo, n)
 
@@ -428,6 +488,12 @@ class TodoList(QWidget):
             self.open_panel(todo, {"due": "date", "note": "memo"}.get(n, n))
         elif n == "title":
             self.edit_title(todo)
+        elif n == "pinned":
+            self.pin(todo, False)
+
+    def pin(self, todo, on):
+        self.store.edit(todo["id"], pin=int(on), rank=0.0)
+        self.win.reload()
 
     def contextMenuEvent(self, e):
         r, _ = self.at(e.pos())
@@ -440,6 +506,8 @@ class TodoList(QWidget):
         if not r.child:
             m.addAction("하위 할일 추가", lambda: self.open_panel(todo, "sub"))
         m.addAction("마감일", lambda: self.open_panel(todo, "date"))
+        if not r.child:
+            m.addAction("고정 풀기" if todo["pin"] else "맨 위에 고정", lambda: self.pin(todo, not todo["pin"]))
         m.addAction("메모", lambda: self.open_panel(todo, "memo"))
         if not r.child and todo["done"]:
             m.addAction("지금 보관함으로", lambda: (self.store.edit(todo["id"], archived=1), self.win.reload()))

@@ -6,8 +6,8 @@ import time
 import uuid
 from pathlib import Path
 
-FIELDS = ("id", "parent", "title", "memo", "due", "done", "done_at", "archived", "created", "updated", "deleted")
-BLANK = dict(parent="", title="", memo="", due="", done=0, done_at=0.0, archived=0, created=0.0, updated=0.0, deleted=0)
+FIELDS = ("id", "parent", "title", "memo", "due", "done", "done_at", "archived", "created", "updated", "deleted", "pin", "rank")
+BLANK = dict(parent="", title="", memo="", due="", done=0, done_at=0.0, archived=0, created=0.0, updated=0.0, deleted=0, pin=0, rank=0.0)
 DAY = 24 * 3600
 
 
@@ -27,6 +27,12 @@ class Store:
                 deleted INTEGER NOT NULL DEFAULT 0, dirty INTEGER NOT NULL DEFAULT 1, folded INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         """)
+        have = {r[1] for r in self.db.execute("PRAGMA table_info(todos)")}
+        with self.db:  # 나중에 더한 칸: 고정, 직접 정한 순서
+            if "pin" not in have:
+                self.db.execute("ALTER TABLE todos ADD COLUMN pin INTEGER NOT NULL DEFAULT 0")
+            if "rank" not in have:
+                self.db.execute("ALTER TABLE todos ADD COLUMN rank REAL NOT NULL DEFAULT 0")
         self.on_change = None
         self.undo_stack = []
 
@@ -49,7 +55,8 @@ class Store:
         return [dict(zip(FIELDS, r)) for r in rows]
 
     def tree(self, archived=False):
-        """[(할일, [하위 할일]), ...]. 마감일이 가까운 순, 없으면 만든 순."""
+        """[(할일, [하위 할일]), ...]. 고정한 것이 먼저, 그다음 마감일이 가까운 순.
+        마감일이 같은 것끼리는 끌어서 정한 순서, 정한 적이 없으면 만든 순."""
         roots, kids = [], {}
         for r in self.db.execute(f"SELECT {','.join(FIELDS)}, folded FROM todos WHERE deleted=0 ORDER BY created, rowid"):
             row = dict(zip(FIELDS + ("folded",), r))
@@ -57,7 +64,28 @@ class Store:
         out = [(r, kids.get(r["id"], [])) for r in roots if bool(r["archived"]) == archived]
         if archived:
             return sorted(out, key=lambda x: -x[0]["done_at"])
-        return sorted(out, key=lambda x: (x[0]["due"] or "9999", x[0]["created"]))
+        return sorted(out, key=self.order)
+
+    @staticmethod
+    def order(item):
+        r = item[0]
+        return (-r["pin"], r["due"] or "9999", r["rank"] or r["created"], r["created"])
+
+    @staticmethod
+    def same_group(a, b):
+        """끌어서 순서를 바꿀 수 있는 사이: 고정 여부와 마감일이 같은 할일끼리."""
+        return a["pin"] == b["pin"] and a["due"] == b["due"] and a["done"] == b["done"]
+
+    def reorder(self, ids):
+        """같은 묶음 안의 할일 순서를 ids 순서로 정한다."""
+        rows = [self.row(i) for i in ids]
+        return self.change([dict(r, rank=float(n + 1)) for n, r in enumerate(rows) if r])
+
+    def due_soon(self, today):
+        """마감이 오늘이거나 내일인, 아직 안 끝낸 할일 (하위 할일 포함)."""
+        days = (today.isoformat(), (today + dt.timedelta(days=1)).isoformat())
+        rows = self.db.execute(f"SELECT {','.join(FIELDS)} FROM todos WHERE deleted=0 AND archived=0 AND done=0 AND due IN (?,?)", days)
+        return [dict(zip(FIELDS, r)) for r in rows]
 
     # ── 쓰기 ──
     def _write(self, rows):
@@ -189,6 +217,37 @@ class Store:
         part.replace(target)
         for old in sorted(folder.glob("todo-*.db"))[:-keep]:
             old.unlink(missing_ok=True)
+
+    def backups(self):
+        """[(날짜, 파일), ...] 최근 것부터."""
+        out = []
+        for f in sorted((self.folder / "backup").glob("todo-*.db"), reverse=True):
+            try:
+                out.append((dt.datetime.strptime(f.stem[5:], "%Y%m%d").date(), f))
+            except ValueError:
+                pass
+        return out
+
+    def read_backup(self, path):
+        """백업 파일의 할일들. 예전 버전 백업이면 없는 칸은 기본값."""
+        db = sqlite3.connect(f"file:{Path(path).as_posix()}?mode=ro", uri=True)
+        try:
+            have = [r[1] for r in db.execute("PRAGMA table_info(todos)")]
+            names = [f for f in FIELDS if f in have]
+            return [dict(BLANK, **dict(zip(names, r))) for r in db.execute(f"SELECT {','.join(names)} FROM todos WHERE deleted=0")]
+        finally:
+            db.close()
+
+    def restore_backup(self, path):
+        """백업했던 때의 할일로 되돌린다. 지금 것은 지운 표시만 하므로 되돌리기(Ctrl+Z)로 다시 살릴 수 있다.
+        다른 기기와 연동 중이면 그쪽에도 똑같이 반영된다."""
+        old = {r["id"]: r for r in self.read_backup(path)}
+        rows = [dict(r, deleted=1) for r in self.family_all() if r["id"] not in old]
+        rows += list(old.values())
+        return self.change(rows)
+
+    def family_all(self):
+        return [dict(zip(FIELDS, r)) for r in self.db.execute(f"SELECT {','.join(FIELDS)} FROM todos WHERE deleted=0")]
 
     def close(self):
         self.db.close()
