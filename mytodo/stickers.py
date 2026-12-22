@@ -242,8 +242,15 @@ class Paper(QWidget):
             if not m.mapRect(box.adjusted(-14, -HANDLE - 14, 14, 14)).intersects(QRectF(e.rect())):
                 continue
             pix = k.pixmap(s)
-            p.setTransform(m)
-            p.drawPixmap(box, pix, QRectF(pix.rect()))
+            if s["angle"]:
+                p.setTransform(m)
+                p.drawPixmap(box, pix, QRectF(pix.rect()))
+            else:  # 화면 픽셀에 딱 맞춰 그대로 찍는다. 반 픽셀에 걸치면 다시 늘려 그려져 흐려진다
+                p.resetTransform()
+                c, dpr = m.map(QPointF(0, 0)), self.devicePixelRatioF()
+                pix.setDevicePixelRatio(dpr)
+                p.drawPixmap(QPointF(round((c.x() - pix.width() / dpr / 2) * dpr) / dpr, round((c.y() - pix.height() / dpr / 2) * dpr) / dpr), pix)
+                p.setTransform(m)
             if s is k.selected:
                 p.setBrush(Qt.NoBrush)
                 for color, line in (("#FFFFFF", Qt.SolidLine), ("#35313A", Qt.DashLine)):
