@@ -51,7 +51,7 @@ class TitleBar(Bar):
         self.pin = IconButton(win, "pin", "항상 위에", lambda: win.set_pinned(not win.pinned))
         self.office = IconButton(win, "hide", "일코 모드", win.toggle_office)
         self.buttons = [self.pin, self.office, IconButton(win, "mini", "미니모드", lambda: win.set_mini(True)),
-                        IconButton(win, "gear", "설정", win.open_settings), IconButton(win, "x", "닫기 (트레이에 남아 있습니다)", win.hide)]
+                        IconButton(win, "gear", "설정", win.open_settings), IconButton(win, "minus", "최소화", win.showMinimized), IconButton(win, "x", "닫기 (트레이에 남아 있습니다)", win.hide)]
         for b in self.buttons:
             self.row.addWidget(b)
 
@@ -648,6 +648,7 @@ class Window(QWidget):
 
     # ── 보이기 ──
     def showEvent(self, _):
+        winapi.allow_minimize(self)
         winapi.set_top(self, self.pinned or self.mini)
         self.header.slides.preload()
 
@@ -660,7 +661,7 @@ class Window(QWidget):
         winapi.to_front(self)
 
     def toggle_shown(self):
-        self.hide() if self.isVisible() else self.come()
+        self.come() if not self.isVisible() or self.isMinimized() else self.hide()
 
     def changeEvent(self, e):
         super().changeEvent(e)
@@ -721,6 +722,10 @@ class Window(QWidget):
                     child = self.childAt(self.mapFromGlobal(QCursor.pos())) or self
                     if winapi.show_cursor(child.cursor().shape().name):
                         return True, 1
+                elif msg == winapi.WM_MOVING:  # 끌고 있는 동안 화면 끝(작업 표시줄 위 포함)에 가까우면 붙인다
+                    dpr = self.devicePixelRatioF()
+                    winapi.snap(lp, round(self.pad * dpr), round(14 * dpr))
+                    return True, 1
                 elif msg == winapi.WM_HOTKEY:
                     self.toggle_office()
                     return True, 0

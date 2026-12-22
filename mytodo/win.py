@@ -3,7 +3,7 @@ import sys
 
 WINDOWS = sys.platform == "win32"
 RUN_KEY, RUN_NAME, APP = r"Software\Microsoft\Windows\CurrentVersion\Run", "MyTodo", "MyTodoApp.Todo"
-WM_SETCURSOR, WM_NCHITTEST, WM_HOTKEY = 0x20, 0x84, 0x312
+WM_SETCURSOR, WM_NCHITTEST, WM_HOTKEY, WM_MOVING = 0x20, 0x84, 0x312, 0x216
 EDGES = {"l": 10, "r": 11, "t": 12, "tl": 13, "tr": 14, "b": 15, "bl": 16, "br": 17}
 CURSORS = {"PointingHandCursor": 32649, "ArrowCursor": 32512, "IBeamCursor": 32513}
 
@@ -29,11 +29,38 @@ if WINDOWS:
     SetCursor = _api("SetCursor", w.HANDLE, w.HANDLE)
     LoadCursor = _api("LoadCursorW", w.HANDLE, w.HINSTANCE, ctypes.c_void_p)
     WAKE = RegisterWindowMessage("MyTodoWakeUp")
+    MonitorFromRect = _api("MonitorFromRect", w.HANDLE, ctypes.POINTER(w.RECT), w.DWORD)
+
+    class MONITORINFO(ctypes.Structure):
+        _fields_ = [("cbSize", w.DWORD), ("rcMonitor", w.RECT), ("rcWork", w.RECT), ("dwFlags", w.DWORD)]
+
+    GetMonitorInfo = _api("GetMonitorInfoW", w.BOOL, w.HANDLE, ctypes.POINTER(MONITORINFO))
 
 
 def message(pointer):
     m = w.MSG.from_address(int(pointer))
     return m.message, m.wParam, m.lParam
+
+
+def snap(pointer, pad, gap):
+    """끌고 있는 창(RECT, 실제 픽셀)을 모니터의 작업 영역 끝에 붙인다. pad: 스티커용 투명 여백."""
+    r = w.RECT.from_address(int(pointer))
+    info = MONITORINFO(cbSize=ctypes.sizeof(MONITORINFO))
+    if not GetMonitorInfo(MonitorFromRect(ctypes.byref(r), 2), ctypes.byref(info)):
+        return
+    area = info.rcWork
+    dx = next((d for d in (area.left - (r.left + pad), area.right - (r.right - pad)) if abs(d) <= gap), 0)
+    dy = next((d for d in (area.top - (r.top + pad), area.bottom - (r.bottom - pad)) if abs(d) <= gap), 0)
+    r.left, r.right, r.top, r.bottom = r.left + dx, r.right + dx, r.top + dy, r.bottom + dy
+
+
+def allow_minimize(widget):
+    """테두리 없는 창도 작업 표시줄 단추를 누르면 내려가고 올라오게 한다."""
+    if WINDOWS:
+        user32.GetWindowLongW.restype = ctypes.c_long
+        style = user32.GetWindowLongW(w.HWND(int(widget.winId())), -16)
+        if not style & 0x20000:
+            user32.SetWindowLongW(w.HWND(int(widget.winId())), -16, style | 0x20000)
 
 
 def name_app():

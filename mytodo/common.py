@@ -42,7 +42,7 @@ def font(size, weight=500, scaled=True):
 ICONS = {
     "pin": "M6 2h6l-1 5 3 3H4l3-3zM9 10v6", "mini": "M7 2v5H2M11 16v-5h5M2 2l5 5M16 16l-5-5",
     "big": "M11 2h5v5M7 16H2v-5M16 2l-6 6M2 16l6-6", "gear": "M3 5h12M3 9h12M3 13h12M6 3.5v3M12 7.5v3M8 11.5v3",
-    "x": "M4 4l10 10M14 4L4 14", "plus": "M9 3v12M3 9h12", "note": "M4 2h7l3 3v11H4zM7 8h4M7 11h4",
+    "x": "M4 4l10 10M14 4L4 14", "minus": "M4 13h10", "plus": "M9 3v12M3 9h12", "note": "M4 2h7l3 3v11H4zM7 8h4M7 11h4",
     "cal": "M3 4h12v11H3zM3 7.5h12M6 2v3M12 2v3", "trash": "M3 5h12M7 5V3h4v2M5 5l.7 10h6.6L13 5",
     "chev": "M6 4l5 5-5 5", "down": "M4 6l5 5 5-5", "left": "M11 4L6 9l5 5", "check": "M4 9.5L7.5 13 14 5.5",
     "box": "M2 4h14v3H2zM3.5 7v8h11V7M7 10h4", "hide": "M2 9Q9 0 16 9Q9 18 2 9zO9 9 2",
