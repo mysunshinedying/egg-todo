@@ -298,6 +298,7 @@ class Settings(QDialog):
         switch(box, "pinned", "항상 위에", lambda: w.pinned, lambda on: on != w.pinned and w.set_pinned(on))
         switch(box, "hide_taskbar", "작업 표시줄에 안 보이기", *keep("hide_taskbar", False, w.update_taskbar),
                "트레이 아이콘이나 단축키로 엽니다. 미니모드일 때는 늘 안 보입니다")
+        switch(box, "mini_top", "미니모드일 때 항상 위에", *keep("mini_top", True, lambda: winapi.set_top(w, w.pinned or w.mini_top())))
         row = QHBoxLayout()
         row.setSpacing(6)
         row.addWidget(QLabel("앱 아이콘"), 1)

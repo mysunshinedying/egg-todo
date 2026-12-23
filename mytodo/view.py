@@ -576,7 +576,7 @@ class Window(QWidget):
         self.store.set("pinned", on)
         self.title.pin.lit = on
         self.title.pin.update()
-        winapi.set_top(self, on or self.mini)
+        winapi.set_top(self, on or self.mini_top())
         self.tell()
 
     def tell(self):
@@ -607,7 +607,7 @@ class Window(QWidget):
         self.bring_place()
         self.reload()
         self.ready = True
-        winapi.set_top(self, self.pinned or on)
+        winapi.set_top(self, self.pinned or (on and self.store.get("mini_top", True)))
         if not self.store.get("hide_taskbar", False):
             self.update_taskbar()
         if self.settings and self.settings.isVisible():
@@ -663,6 +663,10 @@ class Window(QWidget):
             self.hide()  # 보이는 창은 다시 띄워야 작업 표시줄에 반영된다
             self.show()
 
+    def mini_top(self):
+        """미니모드일 때 항상 위에 (설정, 기본 켬)."""
+        return self.mini and self.store.get("mini_top", True)
+
     def check_covered(self):
         """Win+D(바탕화면 보기)로 바탕화면에 덮였으면 트레이로 숨긴다.
         작업 표시줄에 안 보이는 창은 최소화되지 않고 덮이기만 해서, 다른 창을 꺼낼 때 같이 드러나던 문제."""
@@ -676,7 +680,7 @@ class Window(QWidget):
     def showEvent(self, _):
         winapi.set_taskbar(self, self.on_taskbar())
         winapi.allow_minimize(self)
-        winapi.set_top(self, self.pinned or self.mini)
+        winapi.set_top(self, self.pinned or self.mini_top())
         self.header.slides.preload()
 
     def come(self):
