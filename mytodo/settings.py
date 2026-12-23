@@ -255,7 +255,7 @@ class Settings(QDialog):
 
         # 일코 모드
         box = self.section("일코 모드")
-        switch(box, "office", "일코 모드 켜기", lambda: w.office, lambda on: on != w.office and w.toggle_office(), "그림을 숨기고 회색 업무용 화면으로 바꿉니다")
+        switch(box, "office", "일코 모드 켜기", lambda: w.office, lambda on: on != w.office and w.toggle_office(), "그림을 숨기고 업무용 이름·아이콘으로 바꿉니다. 색은 그대로예요")
         switch(box, "office_icon", "아이콘도 업무용으로", *keep("office_icon", True, w.apply_look))
         switch(box, "office_titles", "할일 제목 가리기", *keep("office_titles", False, w.reload), "마우스를 올린 줄만 보입니다")
         row = QHBoxLayout()
@@ -340,7 +340,7 @@ class Settings(QDialog):
     # ── 색 ──
     def pick_theme(self, key):
         if key == "custom" and not self.store.get("custom"):
-            self.store.set("custom", theme.start_custom(self.win.t if not self.win.office else theme.make(self.store.get("theme", "pink"), self.store.get("dark", False))))
+            self.store.set("custom", theme.start_custom(self.win.t))
         self.store.set("theme", key)
         self.look()
 

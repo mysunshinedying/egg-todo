@@ -1,5 +1,6 @@
 """할일 창: 보통 모드와 미니모드."""
 import datetime as dt
+import time
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QCursor, QFontMetrics, QGuiApplication, QIcon, QImageReader, QKeySequence, QPainter, QPen, QShortcut
@@ -393,6 +394,10 @@ class Window(QWidget):
         self.stickers = Stickers(self)
         QShortcut(QKeySequence.Undo, self, self.undo)
         self.saver = QTimer(self, singleShot=True, interval=500, timeout=self.save_place)
+        self.shown_at = time.monotonic()
+        if winapi.WINDOWS:
+            self.cover_check = QTimer(self, interval=300, timeout=self.check_covered)
+            self.cover_check.start()
         self.clock = QTimer(self, interval=60000, timeout=self.minute)
         self.clock.start()
         self.store.archive_old()
@@ -444,7 +449,7 @@ class Window(QWidget):
         SCALE[0] = s.get("scale", 100) / 100
         TEXT[0] = s.get("text", 100) / 100
         set_family(s.get("font", ""))
-        self.t = theme.make(s.get("theme", "pink"), s.get("dark", False), s.get("custom"), self.office)
+        self.t = theme.make(s.get("theme", "pink"), s.get("dark", False), s.get("custom"))  # 일코 모드여도 테마 색은 그대로
         self.alpha = s.get("alpha", 100) / 100
 
     def apply_look(self):
@@ -658,6 +663,12 @@ class Window(QWidget):
             self.hide()  # 보이는 창은 다시 띄워야 작업 표시줄에 반영된다
             self.show()
 
+    def check_covered(self):
+        """Win+D(바탕화면 보기)로 바탕화면에 덮였으면 트레이로 숨긴다.
+        작업 표시줄에 안 보이는 창은 최소화되지 않고 덮이기만 해서, 다른 창을 꺼낼 때 같이 드러나던 문제."""
+        if self.isVisible() and not self.isMinimized() and time.monotonic() > self.shown_at + 1.5 and winapi.covered_by_desktop(self):
+            self.hide()
+
     def minimize(self):
         """작업 표시줄에 안 나오는 창은 내려놓을 곳이 없어서 트레이로 숨긴다."""
         self.showMinimized() if self.on_taskbar() else self.hide()
@@ -669,6 +680,7 @@ class Window(QWidget):
         self.header.slides.preload()
 
     def come(self):
+        self.shown_at = time.monotonic()
         self.show()
         if self.isMinimized():
             self.showNormal()

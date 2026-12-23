@@ -37,6 +37,39 @@ if WINDOWS:
     GetMonitorInfo = _api("GetMonitorInfoW", w.BOOL, w.HANDLE, ctypes.POINTER(MONITORINFO))
 
 
+    GetWindow = _api("GetWindow", w.HWND, w.HWND, w.UINT)
+    GetShellWindow = _api("GetShellWindow", w.HWND)
+    FindWindowEx = _api("FindWindowExW", w.HWND, w.HWND, w.HWND, w.LPCWSTR, w.LPCWSTR)
+
+
+def desktop_window():
+    """바탕화면 아이콘(SHELLDLL_DefView)이 들어 있는 창. Win+D를 누르면 이 창이 다른 창들 위로 올라온다."""
+    shell = GetShellWindow()
+    if shell and FindWindowEx(shell, None, "SHELLDLL_DefView", None):
+        return shell
+    x = FindWindowEx(None, None, "WorkerW", None)
+    while x:
+        if FindWindowEx(x, None, "SHELLDLL_DefView", None):
+            return x
+        x = FindWindowEx(None, x, "WorkerW", None)
+    return None
+
+
+def covered_by_desktop(widget):
+    """이 창이 바탕화면 창보다 아래에 있는지(= Win+D로 덮였는지)."""
+    if not WINDOWS:
+        return False
+    desk = desktop_window()
+    if not desk:
+        return False
+    me, x, n = int(widget.winId()), GetWindow(desk, 2), 0  # GW_HWNDNEXT: 아래로
+    while x and n < 5000:
+        if x == me:
+            return True
+        x, n = GetWindow(x, 2), n + 1
+    return False
+
+
 def message(pointer):
     m = w.MSG.from_address(int(pointer))
     return m.message, m.wParam, m.lParam
